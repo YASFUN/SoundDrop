@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход в SoundDrop</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0b0b12;
+            color: #fff;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .form-box {
+            background: #161622;
+            padding: 45px 50px;
+            border-radius: 16px;
+            min-width: 380px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+
+        .logo {
+            color: #00ffaa;
+            font-size: 42px;
+            font-weight: bold;
+            margin: 0 0 8px 0;
+        }
+
+        .subtitle {
+            color: #8a8a9e;
+            font-size: 16px;
+            margin-bottom: 30px;
+        }
+
+        h2 {
+            color: #fff;
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 24px;
+            font-weight: normal;
+        }
+
+        input {
+            display: block;
+            margin: 14px auto;
+            padding: 14px 16px;
+            width: 300px;
+            background: #222232;
+            border: 1px solid #33334c;
+            color: #fff;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        button {
+            background: #00ffaa;
+            color: #000;
+            border: none;
+            padding: 14px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 300px;
+            margin-top: 10px;
+            font-size: 16px;
+        }
+
+            button:hover {
+                background: #00cc88;
+            }
+
+        a {
+            color: #00ffaa;
+            text-decoration: none;
+            font-size: 16px;
+        }
+
+        .msg {
+            padding: 8px 16px;
+            border-radius: 8px;
+            margin: 15px auto;
+            font-size: 14px;
+            font-weight: bold;
+            width: max-content;
+            max-width: 280px;
+            display: block;
+        }
+
+        .msg-error {
+            background: #3a1a1a;
+            color: #ff6b6b;
+            border: 1px solid #ff4a4a;
+        }
+
+        .msg-success {
+            background: #163a2a;
+            color: #00ffaa;
+            border: 1px solid #00ffaa;
+        }
+
+        .link-block {
+            margin-top: 28px;
+            font-size: 16px;
+            color: #8a8a9e;
+            line-height: 1.8;
+        }
+
+        .forgot-link {
+            display: block;
+            margin-top: 12px;
+            font-size: 14px;
+            color: #8a8a9e;
+        }
+
+            .forgot-link a {
+                font-size: 14px;
+            }
+    </style>
+</head>
+<body>
+    <div class="form-box">
+        <div class="logo">SoundDrop</div>
+        <div class="subtitle">Музыкальная платформа</div>
+
+        <h2>Вход в систему</h2>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="msg {% if category == 'success' %}msg-success{% else %}msg-error{% endif %}">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form method="POST" autocomplete="off" id="loginForm">
+            <input type="text" name="username" id="loginUsername" placeholder="Логин" autocomplete="username" required>
+            <input type="password" name="password" id="loginPassword" placeholder="Пароль" autocomplete="current-password" required>
+            <button type="submit">Войти</button>
+        </form>
+
+        <div class="forgot-link">
+            <a href="/forgot">Забыли пароль?</a>
+        </div>
+
+        <div class="link-block">
+            Нет аккаунта?<br>
+            <a href="/register">Зарегистрироваться</a>
+        </div>
+    </div>
+
+    <script>
+        // При возврате из bfcache просто чистим поля — без принудительной отправки формы
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                document.getElementById('loginUsername').value = '';
+                document.getElementById('loginPassword').value = '';
+            }
+        });
+    </script>
+</body>
+</html>

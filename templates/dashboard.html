@@ -1,0 +1,732 @@
+{% extends "base.html" %}
+{% block title %}Загрузить — SoundDrop{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 800px; margin: 20px auto; padding: 20px 30px;">
+    <h1 style="margin-top: 0;">Загрузить релиз</h1>
+
+    <!-- Шаг 1: Выбор типа релиза -->
+    <div id="step-choose" style="margin-top: 20px;">
+        <p style="color: #8a8a9e; margin-bottom: 20px;">Что вы хотите загрузить?</p>
+        <div style="display: flex; gap: 20px;">
+            <button type="button" onclick="selectType('single')"
+                    style="flex: 1; height: 100px; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #222232; border: 2px solid #33334c; color: #fff; cursor: pointer; border-radius: 12px; transition: 0.2s;"
+                    onmouseover="this.style.borderColor='#00ffaa'; this.style.background='#1a1a26';"
+                    onmouseout="this.style.borderColor='#33334c'; this.style.background='#222232';">
+                <span style="font-size: 20px; font-weight: bold;">Сингл</span>
+                <span style="font-size: 14px; color: #8a8a9e; font-weight: normal; margin-top: 5px;">(Один трек)</span>
+            </button>
+
+            <button type="button" onclick="selectType('album')"
+                    style="flex: 1; height: 100px; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #222232; border: 2px solid #33334c; color: #fff; cursor: pointer; border-radius: 12px; transition: 0.2s;"
+                    onmouseover="this.style.borderColor='#00ffaa'; this.style.background='#1a1a26';"
+                    onmouseout="this.style.borderColor='#33334c'; this.style.background='#222232';">
+                <span style="font-size: 20px; font-weight: bold;">Альбом</span>
+                <span style="font-size: 14px; color: #8a8a9e; font-weight: normal; margin-top: 5px;">(От 2 до 10 треков)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Форма загрузки -->
+    <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data" style="display: none; margin-top: 20px;" onsubmit="return handleFormSubmit(event);">
+        <input type="hidden" name="release_type" id="release_type" value="single">
+
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Имя артиста (исполнителя)</label>
+            <input type="text" name="artist_name" id="artist_name" placeholder="Например: YASFUN" style="width: 100%; padding: 12px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 15px;">
+        </div>
+
+        <!-- Блок для сингла -->
+        <div id="single-block" style="display: none;">
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Название сингла</label>
+                <input type="text" name="single_track_title" id="single_title" placeholder="Например: PHILIPP PLEIN" style="width: 100%; padding: 12px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Обложка релиза (PNG, JPEG; мин. 1000×1000)</label>
+                <div id="coverDropZone" style="border: 2px dashed #33334c; border-radius: 12px; height: 120px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #1a1a26; padding: 0 20px;">
+                    <div id="coverDropText" style="color: #8a8a9e; font-size: 16px;">Перетащите файл сюда или <span style="color: #00ffaa; font-weight: bold;">выберите на компьютере</span></div>
+                    <div id="coverInfo" style="display: none; color: #00ffaa; font-size: 18px; align-items: center; gap: 15px; width: 100%;">
+                        <img id="coverPreviewImg" style="height: 60px; width: 60px; object-fit: cover; border-radius: 8px; border: 1px solid #33334c;">
+                        <span style="flex-grow: 1; font-weight: bold;">Обложка загружена</span>
+                        <div id="reloadCover" style="cursor: pointer; color: #00ffaa; font-size: 28px;">⟳</div>
+                    </div>
+                </div>
+                <input type="file" name="track_cover" id="track_cover" accept="image/*" style="display: none;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Аудиофайл (WAV, MP3)</label>
+                <div id="singleDropZone" style="border: 2px dashed #33334c; border-radius: 12px; height: 120px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #1a1a26; padding: 0 20px;">
+                    <div id="singleDropText" style="color: #8a8a9e; font-size: 16px;">Перетащите файл сюда или <span style="color: #00ffaa; font-weight: bold;">выберите на компьютере</span></div>
+                    <div id="singleFileInfo" style="display: none; color: #00ffaa; font-size: 18px; align-items: center; gap: 15px; width: 100%;">
+                        <span id="singleFileName" style="flex-grow: 1; text-align: left; font-weight: bold;">Файл выбран</span>
+                        <div id="singleReloadFile" style="cursor: pointer; color: #00ffaa; font-size: 28px;">⟳</div>
+                    </div>
+                </div>
+                <input type="file" name="single_track_file" id="single_track_file" accept=".mp3, .wav" style="display: none;">
+            </div>
+
+            <div id="singlePreviewBlock" style="margin-top: 15px; display: none; margin-bottom: 15px;">
+                <audio id="singlePreviewAudio" controls style="width: 100%; height: 40px; border-radius: 8px;"></audio>
+            </div>
+
+            <div id="singleGenreBlock" style="margin-top: 15px; display: none; margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Жанр (система предполагает)</label>
+                <select name="single_genre" id="singleGenreSelect" style="width: 100%; padding: 12px; background: #222232; border: 1px solid #00ffaa; color: #fff; border-radius: 8px; font-size: 15px;">
+                    <option value="">Анализ...</option>
+                </select>
+                <div id="singleAnalysisStatus" style="font-size: 12px; color: #00ffaa; margin-top: 5px;">Анализируем звук...</div>
+            </div>
+        </div>
+
+        <!-- Блок для альбома -->
+        <div id="album-tracks-container" style="display: none;">
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Название альбома</label>
+                <input type="text" name="album_name" id="album_name" placeholder="Например: Мой первый альбом" style="width: 100%; padding: 12px; background: #222232; border: none; color: #fff; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Обложка релиза (PNG, JPEG; мин. 1000×1000)</label>
+                <div id="albumCoverDropZone" style="border: 2px dashed #33334c; border-radius: 12px; height: 120px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #1a1a26; padding: 0 20px;">
+                    <div id="albumCoverDropText" style="color: #8a8a9e; font-size: 16px;">Перетащите файл сюда или <span style="color: #00ffaa; font-weight: bold;">выберите на компьютере</span></div>
+                    <div id="albumCoverInfo" style="display: none; color: #00ffaa; font-size: 18px; align-items: center; gap: 15px; width: 100%;">
+                        <img id="albumCoverPreviewImg" style="height: 60px; width: 60px; object-fit: cover; border-radius: 8px; border: 1px solid #33334c;">
+                        <span style="flex-grow: 1; font-weight: bold;">Обложка загружена</span>
+                        <div id="albumReloadCover" style="cursor: pointer; color: #00ffaa; font-size: 28px;">⟳</div>
+                    </div>
+                </div>
+                <input type="file" name="album_track_cover" id="album_track_cover" accept="image/*" style="display: none;">
+            </div>
+
+            <div id="tracks-container"></div>
+            <div id="add-track-wrapper" style="margin-top: 15px; margin-bottom: 25px;">
+                <button type="button" onclick="addTrackField()" style="background: #33334c; color: #fff; border: 1px dashed #00ffaa; padding: 12px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold;">+ Добавить еще трек</button>
+            </div>
+        </div>
+
+        <button type="submit" id="submitBtn" style="background: #00ffaa; color: #000; border: none; padding: 16px; font-weight: bold; border-radius: 10px; width: 100%; font-size: 16px; cursor: pointer;">Загрузить</button>
+    </form>
+</div>
+
+<!-- Модальное окно кроппера -->
+<div id="cropModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10000; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 30px; border-radius: 16px; width: 800px; text-align: center;">
+        <h3 style="margin-top: 0; color: #00ffaa;">Обрежьте обложку</h3>
+        <div style="height: 500px; background: #000; display: flex; justify-content: center; align-items: center;"><img id="cropImage" style="max-width: 100%; max-height: 100%;"></div>
+        <div style="display: flex; gap: 15px; margin-top: 25px;">
+            <button type="button" id="cancelCrop" style="flex: 1; background: #33334c; color: #fff; padding: 16px; border-radius: 10px; border: none; cursor: pointer;">Отмена</button>
+            <button type="button" id="applyCrop" style="flex: 1; background: #00ffaa; color: #000; padding: 16px; border-radius: 10px; border: none; cursor: pointer;">Применить</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно ошибки -->
+<div id="errorModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10001; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 30px; border-radius: 16px; width: 400px; border: 1px solid #ff4a4a; text-align: center;">
+        <div style="font-size: 40px; margin-bottom: 15px;">⚠️</div>
+        <p id="errorMessage" style="color: #fff; font-size: 15px; margin-bottom: 25px; line-height: 1.5;"></p>
+        <button type="button" onclick="document.getElementById('errorModal').style.display = 'none'" style="background: #ff4a4a; color: #fff; padding: 12px 30px; border-radius: 8px; border: none; cursor: pointer;">ОК</button>
+    </div>
+</div>
+
+<!-- Модальное окно выхода со страницы -->
+<div id="modalLeavePage" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10002; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 30px 35px; border-radius: 16px; border: 1px solid #222232; max-width: 420px; text-align: center;">
+        <div style="font-size: 40px; margin-bottom: 10px;">⚠️</div>
+        <div style="color: #fff; font-size: 20px; font-weight: bold; margin-bottom: 10px;">Покинуть страницу?</div>
+        <div style="color: #8a8a9e; font-size: 14px; line-height: 1.5; margin-bottom: 25px;">Вы начали заполнять форму.<br>Внесённые данные не сохранятся.</div>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+            <button type="button" onclick="cancelLeavePage()" style="padding: 10px 24px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; border: 1px solid #33334c; background: #222232; color: #8a8a9e;">Отмена</button>
+            <button type="button" onclick="confirmLeavePage()" style="padding: 10px 24px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; background: #ff4a4a; color: #fff;">Выйти</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Глобальные переменные состояния
+    let hasUnsavedChanges = false;
+    let cropper = null;
+    let trackCount = 0;
+    let isFormOpen = false;
+    let isAnalyzing = false;
+    let pendingUrl = null;
+    let currentCoverInput = null; // Какой инпут сейчас редактируется в кроппере
+
+    const genres = ["Поп", "Рок", "Рэп / Хип-хоп", "Джаз", "Электронная", "R&B / Соул", "Другое"];
+    const validImageExtensions = ['png', 'jpg', 'jpeg'];
+    const validAudioExtensions = ['mp3', 'wav'];
+
+    // Предупреждение о несохраненных данных при перезагрузке страницы
+    window.addEventListener('beforeunload', function (e) {
+        if (hasUnsavedChanges) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // Ставим на паузу все аудио, кроме того, которое сейчас играет
+    function pauseAllAudios(exceptAudio) {
+        document.querySelectorAll('audio').forEach(function (audio) {
+            if (audio !== exceptAudio && !audio.paused) {
+                audio.pause();
+            }
+        });
+    }
+
+    document.addEventListener('play', function (e) {
+        if (e.target.tagName === 'AUDIO') {
+            pauseAllAudios(e.target);
+        }
+    }, true);
+
+    // Обработка кнопки "Назад" в браузере
+    window.addEventListener('popstate', function (e) {
+        if (isFormOpen) {
+            if (hasUnsavedChanges) {
+                history.pushState({ step: 'form', type: document.getElementById('release_type').value }, '', '#form');
+                document.getElementById('modalLeavePage').style.display = 'flex';
+            } else {
+                resetToChooseStep();
+            }
+        }
+    });
+
+    function confirmLeavePage() {
+        document.getElementById('modalLeavePage').style.display = 'none';
+        hasUnsavedChanges = false;
+        isFormOpen = false;
+
+        if (pendingUrl) {
+            window.location.href = pendingUrl;
+            pendingUrl = null;
+        } else {
+            resetToChooseStep();
+            history.replaceState(null, '', window.location.pathname);
+        }
+    }
+
+    function cancelLeavePage() {
+        pendingUrl = null;
+        document.getElementById('modalLeavePage').style.display = 'none';
+    }
+
+    // Сброс формы до первоначального вида (выбор сингл/альбом)
+    function resetToChooseStep() {
+        isFormOpen = false;
+        isAnalyzing = false;
+        document.getElementById('uploadForm').style.display = 'none';
+        document.getElementById('step-choose').style.display = 'block';
+
+        document.getElementById('uploadForm').reset();
+        document.getElementById('tracks-container').innerHTML = '';
+        document.getElementById('artist_name').value = '';
+        document.getElementById('album_name').value = '';
+        document.getElementById('single_title').value = '';
+
+        document.getElementById('coverInfo').style.display = 'none';
+        document.getElementById('coverDropText').style.display = 'block';
+        document.getElementById('track_cover').value = '';
+
+        document.getElementById('albumCoverInfo').style.display = 'none';
+        document.getElementById('albumCoverDropText').style.display = 'block';
+        document.getElementById('album_track_cover').value = '';
+
+        const singleAudio = document.getElementById('singlePreviewAudio');
+        if (singleAudio) {
+            singleAudio.pause();
+            singleAudio.src = '';
+        }
+        document.getElementById('singlePreviewBlock').style.display = 'none';
+        document.getElementById('singleGenreBlock').style.display = 'none';
+        document.getElementById('singleDropText').style.display = 'block';
+        document.getElementById('singleFileInfo').style.display = 'none';
+        document.getElementById('single_track_file').value = '';
+
+        trackCount = 0;
+        hasUnsavedChanges = false;
+    }
+
+    // Переключение между формой сингла и альбома
+    function selectType(type) {
+        isFormOpen = true;
+        history.pushState({ step: 'form', type: type }, '', '#form');
+
+        document.getElementById('step-choose').style.display = 'none';
+        document.getElementById('uploadForm').style.display = 'block';
+        document.getElementById('release_type').value = type;
+
+        if (type === 'album') {
+            document.getElementById('single-block').style.display = 'none';
+            document.getElementById('album-tracks-container').style.display = 'block';
+
+            document.getElementById('album_name').required = true;
+            document.getElementById('single_title').required = false;
+            document.getElementById('single_track_file').required = false;
+            document.getElementById('artist_name').required = true;
+
+            // Сразу добавляем два поля для треков
+            addTrackField();
+            addTrackField();
+        } else {
+            document.getElementById('single-block').style.display = 'block';
+            document.getElementById('album-tracks-container').style.display = 'none';
+
+            document.getElementById('album_name').required = false;
+            document.getElementById('single_title').required = true;
+            document.getElementById('single_track_file').required = true;
+            document.getElementById('artist_name').required = true;
+        }
+        hasUnsavedChanges = false;
+    }
+
+    // Универсальная функция для настройки зоны загрузки аудио (используется и для сингла, и для альбома)
+    function setupAudioUpload(dropZone, fileInput, dropText, fileInfo, fileName, reloadBtn, previewBlock, previewAudio, genreBlock, genreSelect, analysisStatus) {
+
+        // Клик по зоне открывает проводник
+        dropZone.addEventListener('click', function (e) {
+            if (e.target !== reloadBtn) fileInput.click();
+        });
+
+        dropZone.addEventListener('dragover', function (e) { e.preventDefault(); dropZone.style.borderColor = '#00ffaa'; });
+        dropZone.addEventListener('dragleave', function (e) { e.preventDefault(); dropZone.style.borderColor = '#33334c'; });
+
+        dropZone.addEventListener('drop', function (e) {
+            e.preventDefault();
+            dropZone.style.borderColor = '#33334c';
+            if (e.dataTransfer.files.length > 0) {
+                const file = e.dataTransfer.files[0];
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (!validAudioExtensions.includes(ext)) {
+                    showError("Неверный тип файла.<br>Загрузите WAV или MP3");
+                    return;
+                }
+                fileInput.files = e.dataTransfer.files;
+                processAudioFile();
+            }
+        });
+
+        fileInput.addEventListener('change', function () {
+            if (this.files.length > 0) {
+                const ext = this.files[0].name.split('.').pop().toLowerCase();
+                if (!validAudioExtensions.includes(ext)) {
+                    showError("Неверный тип файла.<br>Загрузите WAV или MP3");
+                    this.value = '';
+                    return;
+                }
+                processAudioFile();
+            }
+        });
+
+        // Логика обработки выбранного файла
+        function processAudioFile() {
+            if (fileInput.files.length > 0) {
+                dropText.style.display = 'none';
+                fileInfo.style.display = 'flex';
+                fileName.textContent = fileInput.files[0].name;
+                hasUnsavedChanges = true;
+
+                previewAudio.src = URL.createObjectURL(fileInput.files[0]);
+                previewBlock.style.display = 'block';
+
+                genreBlock.style.display = 'block';
+                genreSelect.innerHTML = '<option value="">Анализ...</option>';
+                genreSelect.disabled = true;
+                analysisStatus.textContent = 'Анализируем звук...';
+                isAnalyzing = true;
+
+                // Отправляем файл на сервер для распознавания жанра
+                const formData = new FormData();
+                formData.append('track_file', fileInput.files[0]);
+                fetch('/analyze', { method: 'POST', body: formData })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        genreSelect.innerHTML = '';
+                        genres.forEach(function (g) { genreSelect.innerHTML += '<option value="' + g + '">' + g + '</option>'; });
+                        if (data.genre) {
+                            genreSelect.value = data.genre;
+                            analysisStatus.textContent = 'Система предполагает: ' + data.genre;
+                        } else {
+                            genreSelect.value = "Другое";
+                            analysisStatus.textContent = 'Не удалось определить. Выберите вручную.';
+                        }
+                        genreSelect.disabled = false;
+                        isAnalyzing = false;
+                    })
+                    .catch(function () {
+                        genreSelect.innerHTML = '';
+                        genres.forEach(function (g) { genreSelect.innerHTML += '<option value="' + g + '">' + g + '</option>'; });
+                        genreSelect.value = "Другое";
+                        analysisStatus.textContent = 'Ошибка анализа. Выберите вручную.';
+                        genreSelect.disabled = false;
+                        isAnalyzing = false;
+                    });
+            }
+        }
+
+        // Кнопка перезагрузки файла
+        reloadBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            fileInput.value = '';
+            dropText.style.display = 'block';
+            fileInfo.style.display = 'none';
+            genreBlock.style.display = 'none';
+            previewBlock.style.display = 'none';
+            previewAudio.pause();
+            previewAudio.src = '';
+            fileInput.click();
+        });
+    }
+
+    // Инициализация загрузки аудио для СИНГЛА
+    setupAudioUpload(
+        document.getElementById('singleDropZone'),
+        document.getElementById('single_track_file'),
+        document.getElementById('singleDropText'),
+        document.getElementById('singleFileInfo'),
+        document.getElementById('singleFileName'),
+        document.getElementById('singleReloadFile'),
+        document.getElementById('singlePreviewBlock'),
+        document.getElementById('singlePreviewAudio'),
+        document.getElementById('singleGenreBlock'),
+        document.getElementById('singleGenreSelect'),
+        document.getElementById('singleAnalysisStatus')
+    );
+
+    // Добавление нового поля для трека в альбоме
+    function addTrackField() {
+        if (trackCount >= 10) return;
+        trackCount++;
+
+        const container = document.getElementById('tracks-container');
+        const div = document.createElement('div');
+        div.className = 'track-input-block';
+        div.style.cssText = 'background: #1a1a26; padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #33334c;';
+
+        div.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span class="track-number" style="color: #00ffaa; font-weight: bold; font-size: 14px;">Трек ${trackCount}</span>
+                <button type="button" onclick="removeTrackField(this)" style="background: none; border: none; color: #ff4a4a; cursor: pointer; font-size: 18px;">✕</button>
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Имя артиста (исполнителя)</label>
+                <input type="text" name="track_artist[]" class="track-artist-input" placeholder="Например: YASFUN" required style="width: 100%; padding: 12px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Название трека</label>
+                <input type="text" name="track_title[]" class="track-title-input" placeholder="Например: PHILIPP PLEIN" required style="width: 100%; padding: 12px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Аудиофайл (.mp3, .wav)</label>
+                <div class="audio-drop-zone" style="border: 2px dashed #33334c; border-radius: 12px; height: 120px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #161622; padding: 0 20px;">
+                    <div class="drop-text" style="color: #8a8a9e; font-size: 16px;">Перетащите файл сюда или <span style="color: #00ffaa; font-weight: bold;">выберите на компьютере</span></div>
+                    <div class="file-info" style="display: none; color: #00ffaa; font-size: 18px; align-items: center; gap: 15px; width: 100%;">
+                        <span class="file-name" style="flex-grow: 1; text-align: left; font-weight: bold;">Файл выбран</span>
+                        <div class="reload-file" style="cursor: pointer; color: #00ffaa; font-size: 28px;">⟳</div>
+                    </div>
+                    <input type="file" name="track_file[]" accept=".mp3, .wav" required style="display: none;">
+                </div>
+            </div>
+
+            <div class="audio-preview-block" style="display: none; margin-top: 10px; margin-bottom: 15px;">
+                <audio controls class="album-audio-preview" style="width: 100%; height: 40px; border-radius: 8px;"></audio>
+            </div>
+
+            <div class="genre-block" style="display: none;">
+                <label style="display: block; margin-bottom: 6px; color: #8a8a9e; font-size: 14px;">Жанр (система предполагает)</label>
+                <select name="genre[]" class="genre-select" style="width: 100%; padding: 12px; background: #222232; border: 1px solid #00ffaa; color: #fff; border-radius: 8px; font-size: 15px;">
+                    <option value="">Анализ...</option>
+                </select>
+                <div class="analysis-status" style="font-size: 12px; color: #00ffaa; margin-top: 5px;">Анализируем звук...</div>
+            </div>
+        `;
+        container.appendChild(div);
+
+        // Находим элементы внутри только что созданного блока и настраиваем загрузку
+        setupAudioUpload(
+            div.querySelector('.audio-drop-zone'),
+            div.querySelector('input[type="file"]'),
+            div.querySelector('.drop-text'),
+            div.querySelector('.file-info'),
+            div.querySelector('.file-name'),
+            div.querySelector('.reload-file'),
+            div.querySelector('.audio-preview-block'),
+            div.querySelector('.album-audio-preview'),
+            div.querySelector('.genre-block'),
+            div.querySelector('.genre-select'),
+            div.querySelector('.analysis-status')
+        );
+
+        updateTrackNumbers();
+    }
+
+    // Удаление поля трека
+    function removeTrackField(btn) {
+        const container = document.getElementById('tracks-container');
+        if (container.querySelectorAll('.track-input-block').length <= 2) {
+            showError("В альбоме должно быть минимум 2 трека.");
+            return;
+        }
+        btn.closest('.track-input-block').remove();
+        trackCount--;
+        updateTrackNumbers();
+    }
+
+    // Обновление нумерации треков после удаления
+    function updateTrackNumbers() {
+        const blocks = document.querySelectorAll('.track-input-block');
+        blocks.forEach(function (block, index) {
+            const titleSpan = block.querySelector('.track-number');
+            if (titleSpan) titleSpan.textContent = 'Трек ' + (index + 1);
+        });
+    }
+
+    // Универсальная настройка загрузки обложек
+    function setupCoverUpload(dropZone, fileInput, dropText, coverInfo, previewImg, reloadBtn) {
+        dropZone.addEventListener('click', function (e) {
+            if (e.target !== reloadBtn) fileInput.click();
+        });
+
+        dropZone.addEventListener('dragover', function (e) { e.preventDefault(); dropZone.style.borderColor = '#00ffaa'; });
+        dropZone.addEventListener('dragleave', function (e) { e.preventDefault(); dropZone.style.borderColor = '#33334c'; });
+
+        dropZone.addEventListener('drop', function (e) {
+            e.preventDefault();
+            dropZone.style.borderColor = '#33334c';
+            if (e.dataTransfer.files.length > 0) {
+                const file = e.dataTransfer.files[0];
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (!validImageExtensions.includes(ext)) {
+                    showError("Неверный тип файла.<br>Загрузите PNG или JPEG");
+                    return;
+                }
+                fileInput.files = e.dataTransfer.files;
+                processImageFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', function () {
+            if (this.files.length > 0) {
+                const file = this.files[0];
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (!validImageExtensions.includes(ext)) {
+                    showError("Неверный тип файла.<br>Загрузите PNG или JPEG");
+                    this.value = '';
+                    return;
+                }
+                processImageFile(file);
+            }
+        });
+
+        function processImageFile(file) {
+            const img = new Image();
+            const objectUrl = URL.createObjectURL(file);
+            img.onload = function () {
+                // Проверяем минимальный размер
+                if (img.width < 1000 || img.height < 1000) {
+                    showError('Минимальный размер обложки — 1000×1000.');
+                    fileInput.value = '';
+                    return;
+                }
+                // Запускаем кроппер
+                currentCoverInput = fileInput;
+                document.getElementById('cropImage').src = objectUrl;
+                document.getElementById('cropModal').style.display = 'flex';
+                if (cropper) cropper.destroy();
+                cropper = new Cropper(document.getElementById('cropImage'), { aspectRatio: 1, viewMode: 1, autoCropArea: 1 });
+            };
+            img.src = objectUrl;
+        }
+
+        reloadBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            fileInput.value = '';
+            dropText.style.display = 'block';
+            coverInfo.style.display = 'none';
+            fileInput.click();
+        });
+    }
+
+    // Настраиваем дропзоны для обложек
+    setupCoverUpload(
+        document.getElementById('coverDropZone'),
+        document.getElementById('track_cover'),
+        document.getElementById('coverDropText'),
+        document.getElementById('coverInfo'),
+        document.getElementById('coverPreviewImg'),
+        document.getElementById('reloadCover')
+    );
+
+    setupCoverUpload(
+        document.getElementById('albumCoverDropZone'),
+        document.getElementById('album_track_cover'),
+        document.getElementById('albumCoverDropText'),
+        document.getElementById('albumCoverInfo'),
+        document.getElementById('albumCoverPreviewImg'),
+        document.getElementById('albumReloadCover')
+    );
+
+    // Обработка кнопок кроппера
+    document.getElementById('cancelCrop').addEventListener('click', function () {
+        document.getElementById('cropModal').style.display = 'none';
+        if (currentCoverInput) currentCoverInput.value = '';
+        if (cropper) cropper.destroy();
+    });
+
+    document.getElementById('applyCrop').addEventListener('click', function () {
+        if (cropper) {
+            cropper.getCroppedCanvas({ width: 1000, height: 1000 }).toBlob(function (blob) {
+                const file = new File([blob], "cover.jpg", { type: "image/jpeg" });
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+
+                if (currentCoverInput) {
+                    currentCoverInput.files = dataTransfer.files;
+
+                    // Визуально обновляем инфу, в зависимости от того, куда грузили
+                    if (currentCoverInput.id === 'track_cover') {
+                        document.getElementById('coverDropText').style.display = 'none';
+                        document.getElementById('coverInfo').style.display = 'flex';
+                        document.getElementById('coverPreviewImg').src = URL.createObjectURL(blob);
+                    } else if (currentCoverInput.id === 'album_track_cover') {
+                        document.getElementById('albumCoverDropText').style.display = 'none';
+                        document.getElementById('albumCoverInfo').style.display = 'flex';
+                        document.getElementById('albumCoverPreviewImg').src = URL.createObjectURL(blob);
+                    }
+                    hasUnsavedChanges = true;
+                }
+
+                document.getElementById('cropModal').style.display = 'none';
+                cropper.destroy();
+            }, 'image/jpeg');
+        }
+    });
+
+    // Показ кастомной ошибки
+    function showError(msg) {
+        document.getElementById('errorMessage').innerHTML = msg;
+        document.getElementById('errorModal').style.display = 'flex';
+    }
+
+    // Отслеживаем изменения в инпутах для предупреждения о выходе
+    document.getElementById('artist_name').addEventListener('input', function () { hasUnsavedChanges = true; });
+    document.getElementById('album_name').addEventListener('input', function () { hasUnsavedChanges = true; });
+    document.getElementById('single_title').addEventListener('input', function () { hasUnsavedChanges = true; });
+
+    document.querySelectorAll('.nav-href').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            if (hasUnsavedChanges) {
+                e.preventDefault();
+                pendingUrl = this.href;
+                document.getElementById('modalLeavePage').style.display = 'flex';
+            }
+        });
+    });
+
+    // Главная функция отправки формы (с проверкой на дубликаты)
+    function handleFormSubmit(e) {
+        e.preventDefault();
+
+        if (isAnalyzing) {
+            showError("Подождите, система еще анализирует жанр!");
+            return false;
+        }
+
+        const releaseType = document.getElementById('release_type').value;
+        const artist = document.getElementById('artist_name').value.trim();
+        let tracksToCheck = [];
+        let albumToCheck = null;
+
+        // Собираем данные для проверки в зависимости от типа
+        if (releaseType === 'single') {
+            const title = document.getElementById('single_title').value.trim();
+            if (!document.getElementById('singleGenreSelect').value) {
+                showError("Выберите жанр трека! Без жанра загрузка невозможна.");
+                return false;
+            }
+            if (artist && title) tracksToCheck.push({ artist: artist, title: title });
+        } else {
+            const albumName = document.getElementById('album_name').value.trim();
+            if (artist && albumName) {
+                albumToCheck = { artist: artist, title: albumName };
+            }
+
+            const artistInputs = document.querySelectorAll('.track-artist-input');
+            const titleInputs = document.querySelectorAll('.track-title-input');
+            const selects = document.querySelectorAll('.genre-select');
+
+            for (let i = 0; i < selects.length; i++) {
+                if (!selects[i].value) {
+                    showError("Выберите жанр для всех треков в альбоме!");
+                    return false;
+                }
+            }
+
+            for (let i = 0; i < artistInputs.length; i++) {
+                const a = artistInputs[i].value.trim() || artist;
+                const t = titleInputs[i].value.trim();
+                if (a && t) tracksToCheck.push({ artist: a, title: t });
+            }
+        }
+
+        if (tracksToCheck.length === 0) {
+            showError("Заполните все поля!");
+            return false;
+        }
+
+        const submitBtn = document.getElementById('submitBtn');
+        const originalText = submitBtn.innerText;
+        submitBtn.innerText = 'Проверка...';
+        submitBtn.disabled = true;
+
+        // Стучимся на сервер для поиска дублей
+        fetch('/check_duplicates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tracks: tracksToCheck, album: albumToCheck })
+        })
+            .then(res => res.json())
+            .then(data => {
+                submitBtn.innerText = originalText;
+                submitBtn.disabled = false;
+
+                let msg = '';
+
+                if (data.duplicates_in_album && data.duplicates_in_album.length > 0) {
+                    let dupList = data.duplicates_in_album.map(d => `<span style="display:block;">${d}</span>`).join('');
+                    msg = `Альбом не должен содержать одинаковых треков:<br>${dupList}`;
+                    showError(msg);
+                    return;
+                }
+
+                if (data.duplicates && data.duplicates.length > 0) {
+                    let dupList = data.duplicates.map(d => `<span style="display:block;">${d}</span>`).join('');
+                    if (data.duplicates.length === 1) {
+                        msg = `Такой релиз уже существует в системе:<br>${data.duplicates[0]}`;
+                    } else {
+                        msg = `Такие релизы уже существуют в системе:<br>${dupList}`;
+                    }
+                    showError(msg);
+                    return;
+                }
+
+                // Если дублей нет, отправляем форму
+                hasUnsavedChanges = false;
+                document.getElementById('uploadForm').submit();
+            })
+            .catch(err => {
+                submitBtn.innerText = originalText;
+                submitBtn.disabled = false;
+                showError("Ошибка проверки дубликатов. Попробуйте еще раз.");
+            });
+
+        return false;
+    }
+</script>
+{% endblock %}

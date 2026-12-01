@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+
+{% block title %}Каталог — SoundDrop{% endblock %}
+
+{% block content %}
+<style>
+    .track-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #161622;
+        border: 1px solid #33334c;
+        padding: 12px 20px;
+        border-radius: 12px;
+        margin-bottom: 12px;
+        transition: 0.2s;
+    }
+
+        .track-row:hover {
+            border-color: #00ffaa;
+            background: #1a1a26;
+        }
+
+    .track-left {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        flex-grow: 1;
+        min-width: 0;
+    }
+
+    .cover-container {
+        position: relative;
+        width: 60px;
+        height: 60px;
+        flex-shrink: 0;
+        border-radius: 8px;
+        overflow: hidden;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        transition: 0.2s;
+    }
+
+        .cover-container:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(0, 255, 170, 0.7);
+        }
+
+    .track-cover {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .track-info {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .track-title {
+        color: #fff;
+        font-size: 16px;
+        font-weight: bold;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .track-artist {
+        color: #8a8a9e;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .track-meta {
+        display: flex;
+        gap: 10px;
+        font-size: 12px;
+        color: #8a8a9e;
+        margin-top: 4px;
+    }
+
+    .track-meta-genre {
+        color: #00ffaa;
+    }
+
+    .track-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        width: 250px;
+        justify-content: flex-end;
+        flex-shrink: 0;
+    }
+
+    .cover-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.6);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+    }
+
+    .equalizer {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 16px;
+    }
+
+        .equalizer span {
+            display: block;
+            width: 4px;
+            background-color: #00ffaa;
+            animation: bounce 1s infinite ease-in-out;
+        }
+
+            .equalizer span:nth-child(1) {
+                height: 8px;
+                animation-delay: 0.0s;
+            }
+
+            .equalizer span:nth-child(2) {
+                height: 16px;
+                animation-delay: 0.2s;
+            }
+
+            .equalizer span:nth-child(3) {
+                height: 10px;
+                animation-delay: 0.4s;
+            }
+
+            .equalizer span:nth-child(4) {
+                height: 14px;
+                animation-delay: 0.1s;
+            }
+
+    @keyframes bounce {
+        0%, 100% {
+            transform: scaleY(0.5);
+        }
+
+        50% {
+            transform: scaleY(1);
+        }
+    }
+
+    .playing .cover-overlay {
+        opacity: 1;
+    }
+
+    .playing .track-title {
+        color: #00ffaa;
+    }
+
+    .playing {
+        border-color: #00ffaa !important;
+        background: #1a1a26;
+    }
+</style>
+
+{#
+  Макрос для отрисовки карточки трека.
+  Это избавляет нас от дублирования кода для Топа, Рекомендаций и Всех треков.
+#}
+{% macro render_track(track, section, loop_index=none) %}
+<div class="track-row track-item" id="track-row-{{ section }}-{{ track.id }}" style="{% if section == 'top' and loop_index == 1 %}border: 1px solid #FFD700;{% elif section == 'rec' %}background: #1a1a26;{% endif %}">
+    <div class="track-left">
+        {% if section == 'top' %}
+        <div style="font-size: 20px; font-weight: bold; min-width: 20px; text-align: center;
+            {% if loop_index == 1 %}color: #FFD700;
+            {% elif loop_index == 2 %}color: #C0C0C0;
+            {% else %}color: #CD7F32;
+            {% endif %}">
+            {{ loop_index }}
+        </div>
+        {% endif %}
+
+        <div class="cover-container" onclick="openCoverViewer('{{ url_for('static', filename=track.cover_file) }}')">
+            <img src="{{ url_for('static', filename=track.cover_file) }}" class="track-cover">
+            <div class="cover-overlay">
+                <div class="equalizer">
+                    <span></span><span></span><span></span><span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="track-info">
+            <span class="track-title">{{ track.track_title }}</span>
+            <span class="track-artist">{{ track.artist_name }}</span>
+            <div class="track-meta">
+                {% if track.genre %}<span class="track-meta-genre">{{ track.genre }}</span>{% endif %}
+                <span id="likes-count-{{ section }}-{{ track.id }}" style="font-weight: bold;">
+                    {% if section == 'main' %}Лайков:{% else %}♥ Лайки:{% endif %} {{ likes_count[track.id] }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="track-actions">
+        <button onclick="playTrackFromList('{{ track.id }}', '{{ url_for('static', filename=track.audio_file) }}', '{{ track.track_title }}', '{{ track.artist_name }}', '{{ url_for('static', filename=track.cover_file) }}')"
+                class="btn-action btn-play"
+                id="play-btn-{{ section }}-{{ track.id }}"
+                style="width: 110px; flex-shrink: 0;">
+            ▶ Слушать
+        </button>
+
+        <div style="width: 110px; flex-shrink: 0;">
+            {% if track.user_id != current_user.id %}
+            <button id="like-btn-{{ section }}-{{ track.id }}"
+                    class="btn-action {% if track.id in liked_ids %}btn-unlike{% else %}btn-like{% endif %}"
+                    data-track-id="{{ track.id }}"
+                    data-liked="{{ 'true' if track.id in liked_ids else 'false' }}"
+                    onclick="handleLike(this)"
+                    style="width: 100%;">
+                {% if track.id in liked_ids %}♥ Убрать{% else %}♡ Лайк{% endif %}
+            </button>
+            {% else %}
+            <span style="font-size: 12px; color: #00ffaa; font-weight: bold; display: flex; align-items: center; justify-content: center;">Это Ваш трек!</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+<h1 style="margin-top: 0;">Каталог всех треков</h1>
+<p style="color: #8a8a9e; font-size: 14px; margin-top: -5px; margin-bottom: 25px;">
+    Все треки, загруженные пользователями. Ставь лайки — так треки становятся популярнее.
+</p>
+
+{% if top_tracks %}
+<div style="background: #161622; border: 1px solid #33334c; padding: 20px; border-radius: 12px; margin-bottom: 25px;">
+    <h3 style="color: #ffaa00; margin-top: 0; margin-bottom: 20px;">🔥 Топ треков</h3>
+    {% for track in top_tracks %}
+    {{ render_track(track, 'top', loop.index) }}
+    {% endfor %}
+</div>
+{% endif %}
+
+<div style="background: #161622; border: 1px solid #00ffaa; padding: 20px; border-radius: 12px; margin-bottom: 30px;">
+    <h3 style="color: #00ffaa; margin-top: 0; margin-bottom: 20px;">✨ Вам может понравиться</h3>
+    {% if recommended %}
+    {% for track in recommended %}
+    {{ render_track(track, 'rec') }}
+    {% endfor %}
+    {% else %}
+    <p style="color: #8a8a9e; font-size: 14px; margin: 0;">Пока что здесь пусто. Ставь лайки трекам, которые тебе нравятся, чтобы алгоритм понял твои вкусы!</p>
+    {% endif %}
+</div>
+
+<h3 style="margin-top: 0; margin-bottom: 15px; color: #fff;">Все треки</h3>
+{% if all_tracks %}
+    {% for track in all_tracks %}
+{{ render_track(track, 'main') }}
+    {% endfor %}
+{% else %}
+<p class="empty-text">Каталог пока пуст.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentlyPlayingId = null;
+    const globalAudio = document.getElementById('globalAudio');
+
+    // Воспроизведение трека из списка (каталог)
+    function playTrackFromList(trackId, src, title, artist, cover) {
+        if (currentlyPlayingId === trackId) {
+            if (globalAudio.paused) {
+                globalAudio.play();
+            } else {
+                globalAudio.pause();
+            }
+            return;
+        }
+
+        currentlyPlayingId = trackId;
+        globalAudio.src = src;
+
+        document.getElementById('playerTitle').textContent = title;
+        document.getElementById('playerArtist').textContent = artist;
+        document.getElementById('playerCover').src = cover;
+
+        globalAudio.play().catch(e => console.log("Ошибка воспроизведения:", e));
+    }
+
+    // Обновление интерфейса (кнопки и подсветка) при смене трека
+    function updateListUI() {
+        const isPlaying = !globalAudio.paused && currentlyPlayingId !== null;
+
+        document.querySelectorAll('.track-item').forEach(row => row.classList.remove('playing'));
+        document.querySelectorAll('[id^="play-btn-"]').forEach(btn => btn.innerHTML = '▶ Слушать');
+
+        if (isPlaying) {
+            ['top', 'rec', 'main'].forEach(section => {
+                const row = document.getElementById(`track-row-${section}-${currentlyPlayingId}`);
+                const btn = document.getElementById(`play-btn-${section}-${currentlyPlayingId}`);
+
+                if (row) row.classList.add('playing');
+                if (btn) btn.innerHTML = '⏸ Пауза';
+            });
+        }
+    }
+
+    globalAudio.addEventListener('play', updateListUI);
+    globalAudio.addEventListener('pause', updateListUI);
+    globalAudio.addEventListener('ended', () => {
+        currentlyPlayingId = null;
+        updateListUI();
+    });
+
+    // Обработка лайков
+    function handleLike(btn) {
+        var trackId = btn.getAttribute('data-track-id');
+        var liked = btn.getAttribute('data-liked') === 'true';
+        var url = liked ? '/unlike/' + trackId : '/like/' + trackId;
+
+        fetch(url, { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                // Обновляем счетчики во всех трех секциях
+                ['top', 'rec', 'main'].forEach(section => {
+                    var countEl = document.getElementById(`likes-count-${section}-` + trackId);
+                    if (countEl) {
+                        const prefix = section === 'main' ? 'Лайков: ' : '♥ Лайки: ';
+                        countEl.textContent = prefix + data.count;
+                    }
+                });
+
+                // Меняем кнопку
+                if (data.status === 'liked') {
+                    btn.textContent = '♥ Убрать';
+                    btn.classList.remove('btn-like');
+                    btn.classList.add('btn-unlike');
+                    btn.setAttribute('data-liked', 'true');
+                } else {
+                    btn.textContent = '♡ Лайк';
+                    btn.classList.remove('btn-unlike');
+                    btn.classList.add('btn-like');
+                    btn.setAttribute('data-liked', 'false');
+                }
+            });
+    }
+</script>
+{% endblock %}

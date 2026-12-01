@@ -1,0 +1,1215 @@
+{% extends "base.html" %}
+
+{% block title %}Мои релизы — SoundDrop{% endblock %}
+
+{% block content %}
+<style>
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: #0b0b12;
+        border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #33334c;
+        border-radius: 4px;
+    }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ffaa;
+        }
+
+    .tab-btn {
+        background: transparent;
+        color: #8a8a9e;
+        border: none;
+        font-size: 18px;
+        font-weight: bold;
+        padding: 10px 20px;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        transition: 0.2s;
+        outline: none;
+    }
+
+        .tab-btn:hover {
+            color: #fff;
+        }
+
+        .tab-btn.active {
+            color: #00ffaa;
+            border-bottom: 2px solid #00ffaa;
+        }
+
+    .tab-content {
+        display: none;
+        margin-top: 20px;
+    }
+
+        .tab-content.active {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+    .album-track-row {
+        display: flex;
+        flex-direction: column;
+        background: #222232;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        overflow: hidden;
+    }
+
+    .album-track-main {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+    }
+
+    div:hover > .play-overlay {
+        opacity: 1 !important;
+    }
+
+    .playing .play-overlay {
+        opacity: 1 !important;
+    }
+
+    .btn-album-play {
+        width: 115px;
+        height: 34px;
+        text-align: center;
+        background: #33334c;
+        color: #fff;
+        border: none;
+        padding: 0;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        font-size: 14px;
+        transition: 0.2s;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        box-sizing: border-box;
+    }
+
+        .btn-album-play:hover, .btn-album-play.active {
+            background: #00ffaa;
+            color: #000;
+        }
+
+    .btn-edit-album-track {
+        width: 115px;
+        height: 34px;
+        background: #00ffaa;
+        color: #000;
+        border: none;
+        padding: 0;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        font-size: 14px;
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        transition: 0.2s;
+        box-sizing: border-box;
+    }
+
+        .btn-edit-album-track:hover {
+            background: #00cc88;
+        }
+
+    .dropzone.dragover {
+        border-color: #00ffaa !important;
+        background: #1f2a26 !important;
+    }
+</style>
+
+<h1 style="margin-top: 0; margin-bottom: 20px;">Мои релизы</h1>
+
+<div style="border-bottom: 1px solid #33334c; margin-bottom: 20px;">
+    <button class="tab-btn {% if current_tab != 'albums' %}active{% endif %}" onclick="switchTab('singles', true)" id="btn-singles">Синглы</button>
+    <button class="tab-btn {% if current_tab == 'albums' %}active{% endif %}" onclick="switchTab('albums', true)" id="btn-albums">Альбомы</button>
+</div>
+
+<!-- Вкладка с синглами -->
+<div id="tab-singles" class="tab-content {% if current_tab != 'albums' %}active{% endif %}">
+    {% if singles %}
+    {% for track in singles %}
+    <div style="background: #161622; border: 1px solid #33334c; border-radius: 12px; padding: 15px; display: flex; flex-direction: column;">
+        {% set clean_audio_path = track.file_path.replace('\\', '/') %}
+        {% if not clean_audio_path.startswith('static/') %}
+        {% set clean_audio_path = 'static/' + clean_audio_path %}
+        {% endif %}
+        {% set full_audio_url = url_for('static', filename=clean_audio_path.replace('static/', '')) %}
+
+        <div style="position: relative; width: 100%; aspect-ratio: 1 / 1; background: #222232; border-radius: 8px; overflow: hidden; margin-bottom: 15px; cursor: pointer;"
+             onclick="toggleTrackPlay(this, '{{ full_audio_url }}', '{{ track.track_title }}', '{{ track.artist_name }}', '{{ url_for('static', filename=track.cover_path.replace('static/', '').replace('static\\', '')) }}')">
+
+            <img src="{{ url_for('static', filename=track.cover_path.replace('static/', '').replace('static\\', '')) }}?t={{ track.cover_path.split('/')[-1] }}"
+                 onerror="this.onerror=null; this.src='{{ url_for('static', filename='covers/default.png') }}';"
+                 style="width: 100%; height: 100%; object-fit: cover;">
+
+            <div class="play-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.2s;">
+                <div style="width: 60px; height: 60px; background: #00ffaa; border-radius: 50%; display: flex; justify-content: center; align-items: center; box-shadow: 0 4px 15px rgba(0,255,170,0.4);">
+                    <div class="icon-play" style="width: 0; height: 0; border-top: 12px solid transparent; border-bottom: 12px solid transparent; border-left: 18px solid #000; margin-left: 6px;"></div>
+                    <div class="icon-pause" style="display: none; gap: 4px;">
+                        <div style="width: 6px; height: 20px; background: #000; border-radius: 2px;"></div>
+                        <div style="width: 6px; height: 20px; background: #000; border-radius: 2px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="flex-grow: 1; margin-bottom: 15px;">
+            <strong style="display: block; color: #fff; font-size: 16px; margin-bottom: 5px; line-height: 1.3; word-wrap: break-word;">{{ track.track_title }}</strong>
+            <span style="color: #8a8a9e; font-size: 13px; display: block; margin-bottom: 5px;">{{ track.artist_name }}</span>
+            {% if track.genre %}
+            <span style="color: #00ffaa; font-size: 12px; display: block;">Жанр: {{ track.genre }}</span>
+            {% endif %}
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: auto;">
+            <button onclick="openEditModal('{{ track.id }}', '{{ track.track_title }}', '{{ track.artist_name }}', '{{ track.genre }}', '{{ url_for('static', filename=track.cover_path.replace('static/', '').replace('static\\', '')) }}')" style="background: #00ffaa; color: #000; border: none; padding: 0; border-radius: 6px; font-weight: bold; cursor: pointer; flex: 1; height: 36px;">Изменить</button>
+            <button onclick="openDeleteSingleConfirm('{{ track.id }}')" style="background: #ff4a4a; color: #fff; border: none; padding: 0; border-radius: 6px; font-weight: bold; cursor: pointer; flex: 1; height: 36px;">Удалить</button>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="empty-text" style="grid-column: 1 / -1;">Вы пока не загрузили ни одного сингла.</p>
+    {% endif %}
+</div>
+
+<!-- Вкладка с альбомами -->
+<div id="tab-albums" class="tab-content {% if current_tab == 'albums' %}active{% endif %}">
+    {% if albums %}
+    {% for album in albums %}
+    <div style="background: #161622; border: 1px solid #33334c; border-radius: 12px; padding: 15px; display: flex; flex-direction: column; position: relative;">
+        <div style="position: relative; width: 100%; aspect-ratio: 1 / 1; background: #222232; border-radius: 8px; overflow: hidden; margin-bottom: 15px; cursor: pointer;"
+             onclick="openAlbumModal('{{ album.id }}')">
+            {% if album.tracks %}
+            {% set cover = album.tracks[0].cover_path %}
+            <img src="{{ url_for('static', filename=cover.replace('static/', '').replace('static\\', '')) }}?t={{ cover.split('/')[-1] }}"
+                 onerror="this.src='{{ url_for('static', filename='covers/default.png') }}';"
+                 style="width: 100%; height: 100%; object-fit: cover;">
+            {% else %}
+            <img src="{{ url_for('static', filename='covers/default.png') }}" style="width: 100%; height: 100%; object-fit: cover;">
+            {% endif %}
+
+            <div class="play-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.2s;">
+                <span style="color: #fff; font-weight: bold; font-size: 14px;">Открыть альбом</span>
+            </div>
+        </div>
+
+        <div style="flex-grow: 1; margin-bottom: 15px;">
+            <strong style="display: block; color: #fff; font-size: 16px; margin-bottom: 5px; line-height: 1.3; word-wrap: break-word;">{{ album.title }}</strong>
+            {% if album.artist_name %}
+            <span style="color: #8a8a9e; font-size: 13px; display: block; margin-bottom: 5px;">{{ album.artist_name }}</span>
+            {% endif %}
+            <span style="color: #8a8a9e; font-size: 13px; display: block;">Треков: {{ album.tracks|length }}</span>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: auto;">
+            <button onclick="openAlbumModal('{{ album.id }}')" style="background: #00ffaa; color: #000; border: none; padding: 0; border-radius: 6px; font-weight: bold; cursor: pointer; flex: 1; height: 36px;">Изменить</button>
+            <button onclick="openDeleteAlbumConfirm('{{ album.id }}', '{{ album.title }}', '{{ album.artist_name or '' }}')" style="background: #ff4a4a; color: #fff; border: none; padding: 0; border-radius: 6px; font-weight: bold; cursor: pointer; flex: 1; height: 36px;">Удалить</button>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="empty-text" style="grid-column: 1 / -1;">Вы пока не загрузили ни одного альбома.</p>
+    {% endif %}
+</div>
+
+<!-- Модальные окна -->
+<div id="albumModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 999; justify-content: center; align-items: center;">
+    <div style="background: #161622; border: 1px solid #33334c; padding: 30px; border-radius: 16px; width: 880px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); display: flex; flex-direction: column;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0;">
+            <h2 style="margin: 0; color: #00ffaa; font-size: 28px;">Редактировать альбом</h2>
+        </div>
+
+        <div style="display: flex; gap: 20px; margin-bottom: 20px; flex-shrink: 0;">
+            <div style="flex: 1;">
+                <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Имя артиста</label>
+                <input type="text" id="albumEditArtist" style="width: 100%; padding: 12px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 15px; box-sizing: border-box;">
+            </div>
+            <div style="flex: 1;">
+                <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Название альбома</label>
+                <input type="text" id="albumEditTitle" style="width: 100%; padding: 12px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 15px; box-sizing: border-box;">
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 0; margin-bottom: 20px; flex-shrink: 0;">
+            <div style="width: 50%; text-align: center;">
+                <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 12px;">Обложка альбома</label>
+                <div style="position: relative; width: 300px; height: 300px; margin: 0 auto; border-radius: 12px; overflow: hidden; border: 1px solid #33334c; flex-shrink: 0;">
+                    <img id="albumCurrentCover" src="" onerror="this.src='{{ url_for('static', filename='covers/default.png') }}'" style="width: 100%; height: 100%; object-fit: cover;">
+                    <div onclick="openDeleteAlbumCoverConfirm()" style="position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(255, 74, 74, 0.9); color: #fff; text-align: center; padding: 12px 0; cursor: pointer; font-weight: bold; font-size: 15px;">Удалить</div>
+                </div>
+            </div>
+
+            <div style="width: 50%; text-align: center;">
+                <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 12px;">Новая обложка (png, jpeg, мин. 1000×1000)</label>
+                <div id="albumCoverDropZone" class="dropzone" style="border: 2px dashed #33334c; border-radius: 12px; width: 300px; height: 300px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; background: #1a1a26; padding: 0 20px; flex-shrink: 0;">
+                    <div id="albumCoverText" style="color: #8a8a9e; font-size: 16px; text-align: center; line-height: 1.5;">Перетащите файл сюда или <br><span style="color: #00ffaa; font-weight: bold; margin-top: 5px; display: inline-block;">выберите на компьютере</span></div>
+                    <div id="albumCoverInfo" style="display: none; color: #00ffaa; font-size: 14px; align-items: center; flex-direction: column; text-align: center;">
+                        <img id="albumCoverPreview" style="height: 120px; width: 120px; object-fit: cover; border-radius: 8px; margin-bottom: 15px;">
+                        <span style="font-weight: bold;">Обложка выбрана</span>
+                        <div id="reloadAlbumCover" style="cursor: pointer; color: #00ffaa; font-size: 32px; margin-top: 10px;">⟳</div>
+                    </div>
+                </div>
+                <input type="file" id="album_cover_input" accept="image/*" style="display: none;">
+            </div>
+        </div>
+
+        <div id="albumTracksList" style="max-height: 300px; overflow-y: auto; padding-right: 5px; margin-bottom: 20px;"></div>
+
+        <div style="display: flex; gap: 15px; flex-shrink: 0;">
+            <button type="button" onclick="closeAlbumModal()" style="background: #33334c; color: #fff; border: none; padding: 16px; border-radius: 8px; flex: 1; font-weight: bold; font-size: 16px; cursor: pointer;">Отмена</button>
+            <button type="button" onclick="saveAlbumChanges()" id="saveAlbumBtn" style="background: #00ffaa; color: #000; border: none; padding: 16px; border-radius: 8px; flex: 1; font-weight: bold; font-size: 16px; cursor: pointer;">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<div id="editModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background: #161622; border: 1px solid #33334c; padding: 30px; border-radius: 16px; width: 880px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);">
+        <h2 style="margin-top: 0; color: #00ffaa; font-size: 28px;" id="editModalTitle">Редактировать сингл</h2>
+
+        <form id="editForm" method="POST" enctype="multipart/form-data" action="" onsubmit="return handleEditFormSubmit(event);">
+            <input type="hidden" name="track_id" id="editTrackId" value="">
+            <input type="hidden" name="delete_cover" id="editDeleteCoverFlag" value="">
+
+            <div style="display: flex; gap: 0; margin-bottom: 30px;">
+                <div style="width: 50%; text-align: center;">
+                    <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 12px;">Текущая обложка</label>
+                    <div style="position: relative; width: 300px; height: 300px; margin: 0 auto; border-radius: 12px; overflow: hidden; border: 1px solid #33334c; flex-shrink: 0;">
+                        <img id="currentCoverImg" src="" onerror="this.src='{{ url_for('static', filename='covers/default.png') }}'" style="width: 100%; height: 100%; object-fit: cover;">
+                        <div onclick="openDeleteCoverConfirm()" style="position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(255, 74, 74, 0.9); color: #fff; text-align: center; padding: 12px 0; cursor: pointer; font-weight: bold; font-size: 15px;">Удалить</div>
+                    </div>
+                </div>
+
+                <div style="width: 50%; text-align: center;">
+                    <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 12px;">Новая обложка (png, jpeg, мин. 1000×1000)</label>
+                    <div id="editCoverDropZone" class="dropzone" style="border: 2px dashed #33334c; border-radius: 12px; width: 300px; height: 300px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; background: #1a1a26; padding: 0 20px; flex-shrink: 0;">
+                        <div id="editCoverText" style="color: #8a8a9e; font-size: 16px; text-align: center; line-height: 1.5;">Перетащите файл сюда или <br><span style="color: #00ffaa; font-weight: bold; margin-top: 5px; display: inline-block;">выберите на компьютере</span></div>
+                        <div id="editCoverInfo" style="display: none; color: #00ffaa; font-size: 14px; align-items: center; flex-direction: column; text-align: center;">
+                            <img id="editCoverPreviewImg" style="height: 120px; width: 120px; object-fit: cover; border-radius: 8px; margin-bottom: 15px;">
+                            <span style="font-weight: bold;">Обложка загружена</span>
+                            <div id="reloadEditCover" style="cursor: pointer; color: #00ffaa; font-size: 32px; margin-top: 10px;">⟳</div>
+                        </div>
+                    </div>
+                    <input type="file" name="edit_cover" id="edit_cover" accept="image/*" style="display: none;">
+                </div>
+            </div>
+
+            <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Имя артиста</label>
+            <input type="text" name="artist_name" id="editArtist" required style="width: 100%; padding: 14px; margin-bottom: 20px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+
+            <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Название трека</label>
+            <input type="text" name="track_title" id="editTitle" required style="width: 100%; padding: 14px; margin-bottom: 20px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+
+            <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Жанр</label>
+            <select name="genre" id="editGenre" style="width: 100%; padding: 14px; margin-bottom: 30px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+                <option value="Поп">Поп</option>
+                <option value="Рок">Рок</option>
+                <option value="Рэп / Хип-хоп">Рэп / Хип-хоп</option>
+                <option value="Джаз">Джаз</option>
+                <option value="Электронная">Электронная</option>
+                <option value="R&B / Соул">R&B / Соул</option>
+                <option value="Другое">Другое</option>
+            </select>
+
+            <div style="display: flex; gap: 15px;">
+                <button type="button" onclick="closeEditModal()" style="background: #33334c; color: #fff; border: none; padding: 16px; border-radius: 8px; flex: 1; font-weight: bold; font-size: 16px; cursor: pointer;">Отмена</button>
+                <button type="submit" id="editSubmitBtn" style="background: #00ffaa; color: #000; border: none; padding: 16px; border-radius: 8px; flex: 1; font-weight: bold; font-size: 16px; cursor: pointer;">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="editAlbumTrackModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1001; justify-content: center; align-items: center;">
+    <div style="background: #161622; border: 1px solid #33334c; padding: 30px; border-radius: 16px; width: 500px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);">
+        <h2 style="margin-top: 0; color: #00ffaa; font-size: 24px;">Редактировать трек</h2>
+        <form id="editAlbumTrackForm" onsubmit="return handleEditAlbumTrackSubmit(event);">
+            <input type="hidden" id="editAlbumTrackId">
+            <input type="hidden" id="editAlbumTrackParentId">
+
+            <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Имя артиста</label>
+            <input type="text" id="editAlbumTrackArtist" required style="width: 100%; padding: 14px; margin-bottom: 20px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+
+            <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Название трека</label>
+            <input type="text" id="editAlbumTrackTitle" required style="width: 100%; padding: 14px; margin-bottom: 20px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+
+            <label style="display: block; font-size: 14px; color: #8a8a9e; margin-bottom: 6px;">Жанр</label>
+            <select id="editAlbumTrackGenre" style="width: 100%; padding: 14px; margin-bottom: 30px; background: #222232; border: 1px solid #33334c; color: #fff; border-radius: 8px; font-size: 16px; box-sizing: border-box;">
+                <option value="Поп">Поп</option>
+                <option value="Рок">Рок</option>
+                <option value="Рэп / Хип-хоп">Рэп / Хип-хоп</option>
+                <option value="Джаз">Джаз</option>
+                <option value="Электронная">Электронная</option>
+                <option value="R&B / Соул">R&B / Соул</option>
+                <option value="Другое">Другое</option>
+            </select>
+
+            <div style="display: flex; gap: 15px;">
+                <button type="button" onclick="closeEditAlbumTrackModal()" style="background: #33334c; color: #fff; border: none; padding: 16px; border-radius: 8px; flex: 1; font-weight: bold; font-size: 16px; cursor: pointer;">Отмена</button>
+                <button type="submit" id="editAlbumTrackSubmitBtn" style="background: #00ffaa; color: #000; border: none; padding: 16px; border-radius: 8px; flex: 1; font-weight: bold; font-size: 16px; cursor: pointer;">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="cropModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1003; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 30px; border-radius: 16px; width: 800px; text-align: center;">
+        <h3 style="margin-top: 0; color: #00ffaa;">Обрежьте обложку</h3>
+        <div style="height: 500px; background: #000; display: flex; justify-content: center; align-items: center;"><img id="cropImage" style="max-width: 100%; max-height: 100%;"></div>
+        <div style="display: flex; gap: 15px; margin-top: 25px;">
+            <button type="button" id="cancelCrop" style="flex: 1; background: #33334c; color: #fff; padding: 16px; border-radius: 10px; border: none; cursor: pointer;">Отмена</button>
+            <button type="button" id="applyCrop" style="flex: 1; background: #00ffaa; color: #000; padding: 16px; border-radius: 10px; border: none; cursor: pointer;">Применить</button>
+        </div>
+    </div>
+</div>
+
+<div id="errorModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10005; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 30px; border-radius: 16px; width: 400px; border: 1px solid #ff4a4a; text-align: center;">
+        <div style="font-size: 40px; margin-bottom: 15px;">⚠️</div>
+        <p id="errorMessage" style="color: #fff; font-size: 15px; margin-bottom: 25px; line-height: 1.5;"></p>
+        <button type="button" onclick="document.getElementById('errorModal').style.display = 'none'" style="background: #ff4a4a; color: #fff; padding: 12px 30px; border-radius: 8px; border: none; cursor: pointer;">ОК</button>
+    </div>
+</div>
+
+<div id="cancelAlbumModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1001; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 40px; border-radius: 16px; width: 500px; text-align: center; border: 1px solid #33334c;">
+        <div style="font-size: 50px; margin-bottom: 15px;">⚠️</div>
+        <h3 style="margin-top: 0; color: #fff; font-size: 24px;">Отменить изменения?</h3>
+        <p style="color: #8a8a9e; font-size: 16px; margin-bottom: 30px;">Вы уверены, что хотите закрыть окно?<br>Внесенные изменения не сохранятся.</p>
+        <div style="display: flex; gap: 15px;">
+            <button onclick="document.getElementById('cancelAlbumModal').style.display = 'none'" style="flex: 1; background: #33334c; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Нет</button>
+            <button onclick="confirmCloseAlbumModal()" style="flex: 1; background: #ff4a4a; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Да, отменить</button>
+        </div>
+    </div>
+</div>
+
+<div id="cancelEditModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1001; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 40px; border-radius: 16px; width: 500px; text-align: center; border: 1px solid #33334c;">
+        <div style="font-size: 50px; margin-bottom: 15px;">⚠️</div>
+        <h3 style="margin-top: 0; color: #fff; font-size: 24px;">Отменить изменения?</h3>
+        <p style="color: #8a8a9e; font-size: 16px; margin-bottom: 30px;">Вы уверены, что хотите закрыть окно?<br>Внесенные изменения не сохранятся.</p>
+        <div style="display: flex; gap: 15px;">
+            <button onclick="document.getElementById('cancelEditModal').style.display = 'none'" style="flex: 1; background: #33334c; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Нет</button>
+            <button onclick="confirmCloseEditModal()" style="flex: 1; background: #ff4a4a; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Да, отменить</button>
+        </div>
+    </div>
+</div>
+
+<div id="deleteSingleModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1001; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 40px; border-radius: 16px; width: 500px; text-align: center; border: 1px solid #33334c;">
+        <div style="font-size: 50px; margin-bottom: 15px;">🗑️</div>
+        <h3 style="margin-top: 0; color: #fff; font-size: 24px;">Удалить трек?</h3>
+        <p style="color: #8a8a9e; font-size: 16px; margin-bottom: 30px;">Вы уверены, что хотите безвозвратно удалить этот трек?</p>
+        <form id="deleteSingleForm" method="POST" style="display: flex; gap: 15px;">
+            <button type="button" onclick="document.getElementById('deleteSingleModal').style.display = 'none'" style="flex: 1; background: #33334c; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Отмена</button>
+            <button type="submit" style="flex: 1; background: #ff4a4a; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Удалить</button>
+        </form>
+    </div>
+</div>
+
+<div id="deleteAlbumModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1001; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 40px; border-radius: 16px; width: 500px; text-align: center; border: 1px solid #33334c;">
+        <div style="font-size: 50px; margin-bottom: 15px;">🗑️</div>
+        <h3 style="margin-top: 0; color: #fff; font-size: 24px;">Удалить альбом?</h3>
+        <p style="color: #8a8a9e; font-size: 16px; margin-bottom: 30px;">Вы уверены, что хотите безвозвратно удалить этот альбом и все его треки?</p>
+        <form id="deleteAlbumForm" method="POST" style="display: flex; gap: 15px;">
+            <button type="button" onclick="document.getElementById('deleteAlbumModal').style.display = 'none'" style="flex: 1; background: #33334c; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Отмена</button>
+            <button type="submit" style="flex: 1; background: #ff4a4a; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Удалить</button>
+        </form>
+    </div>
+</div>
+
+<div id="deleteAlbumCoverModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1002; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 40px; border-radius: 16px; width: 500px; text-align: center; border: 1px solid #33334c;">
+        <div style="font-size: 50px; margin-bottom: 15px;">🖼️</div>
+        <h3 style="margin-top: 0; color: #fff; font-size: 24px;">Удалить обложку?</h3>
+        <p style="color: #8a8a9e; font-size: 16px; margin-bottom: 30px;">Будет установлена стандартная обложка.</p>
+        <div style="display: flex; gap: 15px;">
+            <button onclick="document.getElementById('deleteAlbumCoverModal').style.display = 'none'" style="flex: 1; background: #33334c; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Нет</button>
+            <button onclick="confirmDeleteAlbumCover()" style="flex: 1; background: #ff4a4a; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Да, удалить</button>
+        </div>
+    </div>
+</div>
+
+<div id="deleteCoverModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1002; justify-content: center; align-items: center;">
+    <div style="background: #161622; padding: 40px; border-radius: 16px; width: 500px; text-align: center; border: 1px solid #33334c;">
+        <div style="font-size: 50px; margin-bottom: 15px;">🖼️</div>
+        <h3 style="margin-top: 0; color: #fff; font-size: 24px;">Удалить обложку?</h3>
+        <p style="color: #8a8a9e; font-size: 16px; margin-bottom: 30px;">Будет установлена стандартная обложка.</p>
+        <div style="display: flex; gap: 15px;">
+            <button onclick="document.getElementById('deleteCoverModal').style.display = 'none'" style="flex: 1; background: #33334c; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Нет</button>
+            <button onclick="confirmDeleteCover()" style="flex: 1; background: #ff4a4a; color: #fff; padding: 14px; border-radius: 8px; border: none; cursor: pointer;">Да, удалить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Глобальные флаги состояния
+    let hasUnsavedChanges = false;
+    let hasAlbumUnsavedChanges = false;
+    let ignoreUnsavedChanges = false;
+    let isEditingFromAlbum = false;
+    let isFormSubmitting = false;
+
+    // Предупреждение при закрытии страницы, если есть несохраненные данные
+    window.addEventListener('beforeunload', function (e) {
+        if (isFormSubmitting) return;
+        if (hasUnsavedChanges || hasAlbumUnsavedChanges) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    let originalAlbumArtist = '';
+    let originalAlbumTitle = '';
+    let originalTrackArtist = '';
+    let originalTrackTitle = '';
+
+    const editForm = document.getElementById('editForm');
+    const editCoverDropZone = document.getElementById('editCoverDropZone');
+    const editCoverInput = document.getElementById('edit_cover');
+    let currentEditTrackId = null;
+    let cropper = null;
+    const cropModal = document.getElementById('cropModal');
+    const cropImage = document.getElementById('cropImage');
+    let originalCoverSrc = "";
+
+    const albumCoverDropZone = document.getElementById('albumCoverDropZone');
+    const albumCoverInput = document.getElementById('album_cover_input');
+    let currentAlbumId = null;
+    let albumCoverMarkedForDeletion = false;
+    let singleCoverMarkedForDeletion = false;
+
+    const validImageExtensions = ['png', 'jpg', 'jpeg'];
+
+    // Собираем данные об альбомах в JS-объект для быстрого доступа
+    const albumsData = {
+        {% for album in albums %}
+        "{{ album.id }}": {
+            title: "{{ album.title }}",
+            artist: "{{ album.artist_name or '' }}",
+            cover: "{% if album.tracks %}{{ url_for('static', filename=album.tracks[0].cover_path.replace('static/', '').replace('static\\', '')) }}{% else %}{{ url_for('static', filename='covers/default.png') }}{% endif %}",
+            tracks: [
+                {% for t in album.tracks %}
+                {
+                    id: "{{ t.id }}",
+                    title: "{{ t.track_title }}",
+                    artist: "{{ t.artist_name }}",
+                    genre: "{{ t.genre }}",
+                    audio: "{{ url_for('static', filename=t.file_path.replace('\\', '/').replace('static/', '')) }}"
+                }{% if not loop.last %},{% endif %}
+                {% endfor %}
+            ]
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    window.addEventListener('DOMContentLoaded', function () {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        const albumIdParam = urlParams.get('album_id');
+
+        if (tab === 'albums') {
+            switchTab('albums', false);
+            if (albumIdParam) {
+                setTimeout(() => { openAlbumModal(albumIdParam); }, 100);
+            }
+        } else {
+            switchTab('singles', false);
+        }
+    });
+
+    // Переключение вкладок "Синглы" и "Альбомы"
+    function switchTab(tabName, updateHistory) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+        if (tabName === 'singles') {
+            document.getElementById('btn-singles').classList.add('active');
+            document.getElementById('tab-singles').classList.add('active');
+            if (updateHistory) history.pushState({tab: 'singles'}, '', '?tab=singles');
+        } else {
+            document.getElementById('btn-albums').classList.add('active');
+            document.getElementById('tab-albums').classList.add('active');
+            if (updateHistory) history.pushState({tab: 'albums'}, '', '?tab=albums');
+        }
+    }
+
+    // Обработка кнопки "Назад" браузера
+    window.addEventListener('popstate', function (e) {
+        if (e.state && e.state.tab) {
+            switchTab(e.state.tab, false);
+            return;
+        }
+
+        const editAlbumTrackModal = document.getElementById('editAlbumTrackModal');
+        if (editAlbumTrackModal && editAlbumTrackModal.style.display === 'flex') {
+            if (hasUnsavedChanges) {
+                history.pushState({ modal: 'edit_album_track' }, '', '#edit_album_track');
+                document.getElementById('cancelEditModal').style.display = 'flex';
+            } else {
+                closeEditModalSilently();
+            }
+            return;
+        }
+
+        const editModal = document.getElementById('editModal');
+        if (editModal && editModal.style.display === 'flex') {
+            if (hasUnsavedChanges) {
+                history.pushState({ modal: 'edit' }, '', '#edit');
+                document.getElementById('cancelEditModal').style.display = 'flex';
+            } else {
+                closeEditModalSilently();
+            }
+            return;
+        }
+
+        const albumModal = document.getElementById('albumModal');
+        if (albumModal && albumModal.style.display === 'flex') {
+            if (hasAlbumUnsavedChanges) {
+                history.pushState({ modal: 'album' }, '', '#album');
+                document.getElementById('cancelAlbumModal').style.display = 'flex';
+            } else {
+                forceCloseAlbumModal();
+            }
+            return;
+        }
+    });
+
+    // Открытие модалки редактирования альбома
+    function openAlbumModal(id) {
+        if (!albumsData[id]) return;
+        const album = albumsData[id];
+        currentAlbumId = id;
+        hasAlbumUnsavedChanges = false;
+        albumCoverMarkedForDeletion = false;
+        isEditingFromAlbum = false;
+        isFormSubmitting = false;
+
+        document.getElementById('albumModal').style.display = 'flex';
+        document.getElementById('albumCurrentCover').src = album.cover + '?t=' + new Date().getTime();
+        document.getElementById('albumCoverInfo').style.display = 'none';
+        document.getElementById('albumCoverText').style.display = 'block';
+        document.getElementById('albumEditArtist').value = album.artist;
+        document.getElementById('albumEditTitle').value = album.title;
+        albumCoverInput.value = '';
+
+        originalAlbumArtist = album.artist;
+        originalAlbumTitle = album.title;
+
+        history.pushState({ modal: 'album' }, '', '#album');
+        renderAlbumTracks(album.tracks);
+    }
+
+    // Отрисовка списка треков внутри альбома
+    function renderAlbumTracks(tracks) {
+        const list = document.getElementById('albumTracksList');
+        list.innerHTML = '';
+        tracks.forEach(function (t, index) {
+            const div = document.createElement('div');
+            div.className = 'album-track-row';
+            div.innerHTML = `
+                <div class="album-track-main">
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <span style="color: #8a8a9e; font-weight: bold;">${index + 1}</span>
+                        <div>
+                            <strong style="display: block; color: #fff; font-size: 15px;">${t.title}</strong>
+                            <span style="color: #8a8a9e; font-size: 13px;">${t.artist}</span>
+                            ${t.genre ? `<span style="color: #00ffaa; font-size: 12px; display: block;">Жанр: ${t.genre}</span>` : ''}
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn-album-play" onclick="toggleAlbumTrackPlayer(this)">▶ Слушать</button>
+                        <button class="btn-edit-album-track" onclick="openEditAlbumTrackModal('${t.id}', '${t.title}', '${t.artist}', '${t.genre}', '${currentAlbumId}')">Изменить</button>
+                    </div>
+                </div>
+                <div class="album-player-container" style="display: none; padding: 0 15px 15px 15px;">
+                    <audio controls style="width: 100%; height: 36px;" controlsList="nodownload">
+                        <source src="${t.audio}" type="audio/mpeg">
+                    </audio>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+        list.scrollTop = 0;
+    }
+
+    // Воспроизведение аудио прямо в списке треков альбома
+    function toggleAlbumTrackPlayer(btn) {
+        const row = btn.closest('.album-track-row');
+        const playerContainer = row.querySelector('.album-player-container');
+        const audioEl = playerContainer.querySelector('audio');
+
+        document.querySelectorAll('.album-player-container').forEach(function (container) {
+            if (container !== playerContainer) {
+                container.style.display = 'none';
+                const otherAudio = container.querySelector('audio');
+                if (otherAudio) { otherAudio.pause(); otherAudio.currentTime = 0; }
+                const otherBtn = container.previousElementSibling.querySelector('.btn-album-play');
+                if (otherBtn) { otherBtn.classList.remove('active'); otherBtn.textContent = '▶ Слушать'; }
+            }
+        });
+
+        const globalAudio = document.getElementById('globalAudio');
+        if (globalAudio) globalAudio.pause();
+
+        if (playerContainer.style.display === 'none') {
+            playerContainer.style.display = 'block';
+            btn.classList.add('active');
+            btn.textContent = '▼ Скрыть';
+            audioEl.play().catch(e => console.log("Ошибка:", e));
+        } else {
+            playerContainer.style.display = 'none';
+            btn.classList.remove('active');
+            btn.textContent = '▶ Слушать';
+            audioEl.pause();
+        }
+    }
+
+    // Открытие модалки редактирования конкретного трека в альбоме
+    function openEditAlbumTrackModal(id, title, artist, genre, albumId) {
+        document.getElementById('albumModal').style.display = 'none';
+        isEditingFromAlbum = true;
+        currentEditTrackId = id;
+        isFormSubmitting = false;
+
+        document.getElementById('editAlbumTrackModal').style.display = 'flex';
+        document.getElementById('editAlbumTrackId').value = id;
+        document.getElementById('editAlbumTrackParentId').value = albumId;
+        document.getElementById('editAlbumTrackArtist').value = artist;
+        document.getElementById('editAlbumTrackTitle').value = title;
+        document.getElementById('editAlbumTrackGenre').value = genre;
+
+        const btn = document.getElementById('editAlbumTrackSubmitBtn');
+        btn.textContent = 'Сохранить';
+        btn.disabled = false;
+
+        history.pushState({ modal: 'edit_album_track' }, '', '#edit_album_track');
+        hasUnsavedChanges = false;
+    }
+
+    function closeEditAlbumTrackModal() {
+        if (hasUnsavedChanges) {
+            document.getElementById('cancelEditModal').style.display = 'flex';
+        } else {
+            closeEditModalSilently();
+        }
+    }
+
+    // Открытие модалки редактирования сингла
+    function openEditModal(id, title, artist, genre, coverSrc) {
+        document.getElementById('albumModal').style.display = 'none';
+        isEditingFromAlbum = false;
+        currentEditTrackId = id;
+        singleCoverMarkedForDeletion = false;
+        document.getElementById('editDeleteCoverFlag').value = '';
+        document.getElementById('editModalTitle').textContent = 'Редактировать сингл';
+        document.getElementById('editModal').style.display = 'flex';
+        document.getElementById('editTrackId').value = id;
+        document.getElementById('editForm').action = '/edit/' + id;
+        document.getElementById('editTitle').value = title;
+        document.getElementById('editArtist').value = artist;
+        document.getElementById('editGenre').value = genre;
+        isFormSubmitting = false;
+
+        originalTrackArtist = artist;
+        originalTrackTitle = title;
+
+        originalCoverSrc = coverSrc;
+        document.getElementById('currentCoverImg').src = coverSrc + '?t=' + new Date().getTime();
+        editCoverInput.value = '';
+
+        document.getElementById('editCoverDropZone').parentElement.style.display = 'block';
+        document.getElementById('currentCoverImg').parentElement.parentElement.style.display = 'block';
+        document.getElementById('editCoverText').style.display = 'block';
+        document.getElementById('editCoverInfo').style.display = 'none';
+
+        history.pushState({ modal: 'edit' }, '', '#edit');
+        hasUnsavedChanges = false;
+    }
+
+    // Сохранение изменений трека внутри альбома (AJAX)
+    function handleEditAlbumTrackSubmit(e) {
+        e.preventDefault();
+        const trackId = document.getElementById('editAlbumTrackId').value;
+        const albumId = document.getElementById('editAlbumTrackParentId').value;
+        const artist = document.getElementById('editAlbumTrackArtist').value;
+        const title = document.getElementById('editAlbumTrackTitle').value;
+        const genre = document.getElementById('editAlbumTrackGenre').value;
+        const btn = document.getElementById('editAlbumTrackSubmitBtn');
+
+        btn.textContent = 'Сохранение...';
+        btn.disabled = true;
+        isFormSubmitting = true;
+
+        const formData = new FormData();
+        formData.append('artist_name', artist);
+        formData.append('track_title', title);
+        formData.append('genre', genre);
+
+        fetch('/edit_album_track/' + trackId, { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    showToast('Обновлено!', 'success');
+                    document.getElementById('editAlbumTrackModal').style.display = 'none';
+                    document.getElementById('albumModal').style.display = 'flex';
+
+                    fetch('/get_album_tracks/' + albumId)
+                        .then(res => res.json())
+                        .then(resData => {
+                            renderAlbumTracks(resData.tracks);
+                            albumsData[albumId].tracks = resData.tracks;
+                        });
+                    isFormSubmitting = false;
+                } else {
+                    showToast('Ошибка: ' + (data.message || 'Неизвестная ошибка'), 'error');
+                    isFormSubmitting = false;
+                }
+            }).finally(() => {
+                btn.textContent = 'Сохранить';
+                btn.disabled = false;
+            });
+        return false;
+    }
+
+    function closeAlbumModal() {
+        if (hasAlbumUnsavedChanges) {
+            document.getElementById('cancelAlbumModal').style.display = 'flex';
+        } else {
+            forceCloseAlbumModal();
+        }
+    }
+
+    function forceCloseAlbumModal() {
+        document.querySelectorAll('.album-player-container audio').forEach(function (audio) {
+            audio.pause();
+            audio.currentTime = 0;
+        });
+        document.getElementById('albumModal').style.display = 'none';
+        hasAlbumUnsavedChanges = false;
+        albumCoverMarkedForDeletion = false;
+        isEditingFromAlbum = false;
+        if (window.location.hash === '#album') {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+    }
+
+    function confirmCloseAlbumModal() {
+        document.getElementById('cancelAlbumModal').style.display = 'none';
+        forceCloseAlbumModal();
+    }
+
+    // Сохранение изменений альбома (метаданные + обложка)
+    function saveAlbumChanges() {
+        const hasNewFile = albumCoverInput.files && albumCoverInput.files.length > 0;
+        const newArtist = document.getElementById('albumEditArtist').value.trim();
+        const newTitle = document.getElementById('albumEditTitle').value.trim();
+
+        if (!newArtist || !newTitle) {
+            showError("Заполните имя артиста и название альбома!");
+            return;
+        }
+
+        const btn = document.getElementById('saveAlbumBtn');
+        const originalText = btn.innerText;
+        btn.innerText = 'Сохранение...';
+        btn.disabled = true;
+        isFormSubmitting = true;
+
+        if (newArtist === originalAlbumArtist && newTitle === originalAlbumTitle) {
+            proceedAlbumSave(hasNewFile, newArtist, newTitle, btn, originalText);
+            return;
+        }
+
+        // Проверяем на дубликаты перед сохранением
+        fetch('/check_duplicates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                album: { artist: newArtist, title: newTitle },
+                exclude_album_id: currentAlbumId
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.duplicates && data.duplicates.length > 0) {
+                btn.innerText = originalText;
+                btn.disabled = false;
+                isFormSubmitting = false;
+                showError(`Такой релиз уже существует в системе:<br>${data.duplicates[0]}`);
+                return;
+            }
+            proceedAlbumSave(hasNewFile, newArtist, newTitle, btn, originalText);
+        })
+        .catch(err => {
+            btn.innerText = originalText;
+            btn.disabled = false;
+            isFormSubmitting = false;
+            showError("Ошибка проверки дубликатов. Попробуйте еще раз.");
+        });
+    }
+
+    // Вспомогательная функция для сохранения альбома после проверки
+    function proceedAlbumSave(hasNewFile, newArtist, newTitle, btn, originalText) {
+        const metaFormData = new FormData();
+        metaFormData.append('artist_name', newArtist);
+        metaFormData.append('title', newTitle);
+
+        fetch('/edit_album_meta/' + currentAlbumId, { method: 'POST', body: metaFormData }).then(() => {
+            if (albumCoverMarkedForDeletion && !hasNewFile) {
+                fetch('/delete_album_cover/' + currentAlbumId, { method: 'POST' })
+                    .then(res => res.json())
+                    .then(() => {
+                        sessionStorage.setItem('pendingToast', JSON.stringify({ message: 'Обновлено!', type: 'success' }));
+                        window.location.href = window.location.pathname + '?tab=albums';
+                    });
+            } else if (hasNewFile) {
+                const file = albumCoverInput.files[0];
+                const formData = new FormData();
+                formData.append('album_cover', file);
+
+                fetch('/edit_album_cover/' + currentAlbumId, { method: 'POST', body: formData })
+                    .then(res => res.json())
+                    .then((data) => {
+                        if (data.status === 'success') {
+                            sessionStorage.setItem('pendingToast', JSON.stringify({ message: 'Обновлено!', type: 'success' }));
+                            window.location.href = window.location.pathname + '?tab=albums';
+                        } else {
+                            btn.innerText = originalText;
+                            btn.disabled = false;
+                            isFormSubmitting = false;
+                            showError("Ошибка при сохранении обложки: " + data.message);
+                        }
+                    });
+            } else {
+                sessionStorage.setItem('pendingToast', JSON.stringify({ message: 'Обновлено!', type: 'success' }));
+                window.location.href = window.location.pathname + '?tab=albums';
+            }
+        });
+    }
+
+    // Универсальная настройка дропзоны для картинок
+    function setupDropZone(dropZone, input, onFile) {
+        dropZone.addEventListener('click', function (e) {
+            if (e.target.id === 'reloadAlbumCover' || e.target.id === 'reloadEditCover') return;
+            input.click();
+        });
+        dropZone.addEventListener('dragover', function (e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', function (e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('dragover'); });
+
+        dropZone.addEventListener('drop', function (e) {
+            e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                const file = files[0];
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (!validImageExtensions.includes(ext)) {
+                    showError("Неверный тип файла.<br>Загрузите PNG или JPEG");
+                    return;
+                }
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+                onFile(file);
+            }
+        });
+
+        input.addEventListener('change', function () {
+            if (this.files.length > 0) {
+                const file = this.files[0];
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (!validImageExtensions.includes(ext)) {
+                    showError("Неверный тип файла.<br>Загрузите PNG или JPEG");
+                    this.value = '';
+                    return;
+                }
+                onFile(file);
+            }
+        });
+    }
+
+    // Универсальная функция проверки картинки и запуска кроппера
+    function processCoverImage(file, inputElement) {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = function () {
+            if (img.width < 1000 || img.height < 1000) {
+                showError('Минимальный размер обложки — 1000×1000.');
+                inputElement.value = '';
+                return;
+            }
+            cropImage.src = objectUrl;
+            cropModal.style.display = 'flex';
+            if (cropper) cropper.destroy();
+            cropper = new Cropper(cropImage, { aspectRatio: 1, viewMode: 1, autoCropArea: 1 });
+        };
+        img.src = objectUrl;
+    }
+
+    // Подключаем дропзоны к нужным инпутам
+    setupDropZone(albumCoverDropZone, albumCoverInput, (file) => processCoverImage(file, albumCoverInput));
+    setupDropZone(editCoverDropZone, editCoverInput, (file) => processCoverImage(file, editCoverInput));
+
+    // Применение кроппера
+    document.getElementById('applyCrop').addEventListener('click', function () {
+        if (cropper) {
+            cropper.getCroppedCanvas({ width: 1000, height: 1000 }).toBlob(function (blob) {
+                const file = new File([blob], "cover.jpg", { type: "image/jpeg" });
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+
+                if (currentAlbumId && document.getElementById('albumModal').style.display === 'flex') {
+                    albumCoverInput.files = dataTransfer.files;
+                    document.getElementById('albumCoverText').style.display = 'none';
+                    document.getElementById('albumCoverInfo').style.display = 'flex';
+                    document.getElementById('albumCoverPreview').src = URL.createObjectURL(blob);
+                    document.getElementById('albumCurrentCover').src = URL.createObjectURL(blob);
+                    hasAlbumUnsavedChanges = true;
+                    albumCoverMarkedForDeletion = false;
+                    cropModal.style.display = 'none';
+                    cropper.destroy();
+                } else {
+                    editCoverInput.files = dataTransfer.files;
+                    document.getElementById('editCoverText').style.display = 'none';
+                    document.getElementById('editCoverInfo').style.display = 'flex';
+                    document.getElementById('editCoverPreviewImg').src = URL.createObjectURL(blob);
+                    hasUnsavedChanges = true;
+                    singleCoverMarkedForDeletion = false;
+                    document.getElementById('editDeleteCoverFlag').value = '';
+                    document.getElementById('currentCoverImg').src = URL.createObjectURL(blob);
+                    cropModal.style.display = 'none';
+                    cropper.destroy();
+                }
+            }, 'image/jpeg');
+        }
+    });
+
+    // Отслеживание изменений в полях
+    editForm.addEventListener('input', function () {
+        if (!ignoreUnsavedChanges) hasUnsavedChanges = true;
+    });
+    document.getElementById('editAlbumTrackArtist').addEventListener('input', function () { hasUnsavedChanges = true; });
+    document.getElementById('editAlbumTrackTitle').addEventListener('input', function () { hasUnsavedChanges = true; });
+    document.getElementById('editAlbumTrackGenre').addEventListener('change', function () { hasUnsavedChanges = true; });
+    document.getElementById('albumEditArtist').addEventListener('input', function () { hasAlbumUnsavedChanges = true; });
+    document.getElementById('albumEditTitle').addEventListener('input', function () { hasAlbumUnsavedChanges = true; });
+
+    function closeEditModalSilently() {
+        document.getElementById('editModal').style.display = 'none';
+        document.getElementById('editAlbumTrackModal').style.display = 'none';
+        hasUnsavedChanges = false;
+        singleCoverMarkedForDeletion = false;
+
+        if (isEditingFromAlbum) {
+            document.getElementById('albumModal').style.display = 'flex';
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            history.pushState({ modal: 'album' }, '', '#album');
+        } else {
+            if (window.location.hash === '#edit' || window.location.hash === '#edit_album_track') {
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+        }
+    }
+
+    function closeEditModal() {
+        if (hasUnsavedChanges) {
+            document.getElementById('cancelEditModal').style.display = 'flex';
+        } else {
+            closeEditModalSilently();
+        }
+    }
+
+    function confirmCloseEditModal() {
+        document.getElementById('cancelEditModal').style.display = 'none';
+        closeEditModalSilently();
+    }
+
+    // Функции открытия модалок удаления
+    function openDeleteSingleConfirm(id) { document.getElementById('deleteSingleForm').action = '/delete/' + id; document.getElementById('deleteSingleModal').style.display = 'flex'; }
+    function openDeleteAlbumConfirm(id) { document.getElementById('deleteAlbumForm').action = '/delete_album/' + id; document.getElementById('deleteAlbumModal').style.display = 'flex'; }
+    function openDeleteAlbumCoverConfirm() { document.getElementById('deleteAlbumCoverModal').style.display = 'flex'; }
+    function openDeleteCoverConfirm() { document.getElementById('deleteCoverModal').style.display = 'flex'; }
+
+    function confirmDeleteAlbumCover() {
+        document.getElementById('deleteAlbumCoverModal').style.display = 'none';
+        if (!currentAlbumId) return;
+        albumCoverInput.value = '';
+        document.getElementById('albumCoverText').style.display = 'block';
+        document.getElementById('albumCoverInfo').style.display = 'none';
+        document.getElementById('albumCurrentCover').src = "{{ url_for('static', filename='covers/default.png') }}";
+        albumCoverMarkedForDeletion = true;
+        hasAlbumUnsavedChanges = true;
+    }
+
+    function confirmDeleteCover() {
+        document.getElementById('deleteCoverModal').style.display = 'none';
+        if (!currentEditTrackId) return;
+        const defaultSrc = "{{ url_for('static', filename='covers/default.png') }}";
+        originalCoverSrc = defaultSrc;
+        document.getElementById('currentCoverImg').src = defaultSrc + '?t=' + new Date().getTime();
+        singleCoverMarkedForDeletion = true;
+        document.getElementById('editDeleteCoverFlag').value = '1';
+        ignoreUnsavedChanges = true;
+        hasUnsavedChanges = true;
+        setTimeout(function () { ignoreUnsavedChanges = false; }, 0);
+    }
+
+    document.getElementById('cancelCrop').addEventListener('click', function () {
+        cropModal.style.display = 'none';
+        albumCoverInput.value = '';
+        editCoverInput.value = '';
+        if (cropper) cropper.destroy();
+    });
+
+    // Сохранение изменений сингла
+    function handleEditFormSubmit(e) {
+        e.preventDefault();
+
+        const artist = document.getElementById('editArtist').value.trim();
+        const title = document.getElementById('editTitle').value.trim();
+
+        if (!artist || !title) {
+            showError("Заполните имя артиста и название трека!");
+            return false;
+        }
+
+        const btn = document.getElementById('editSubmitBtn');
+        const originalText = btn.innerText;
+        btn.innerText = 'Сохранение...';
+        btn.disabled = true;
+        isFormSubmitting = true;
+
+        if (artist === originalTrackArtist && title === originalTrackTitle) {
+            proceedTrackSave(e, btn, originalText);
+            return false;
+        }
+
+        fetch('/check_duplicates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tracks: [{ artist: artist, title: title }],
+                exclude_track_id: currentEditTrackId,
+                exclude_album_id: isEditingFromAlbum ? currentAlbumId : null
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.duplicates && data.duplicates.length > 0) {
+                btn.innerText = originalText;
+                btn.disabled = false;
+                isFormSubmitting = false;
+                showError(`Такой релиз уже существует в системе:<br>${data.duplicates[0]}`);
+                return;
+            }
+            proceedTrackSave(e, btn, originalText);
+        })
+        .catch(err => {
+            btn.innerText = originalText;
+            btn.disabled = false;
+            isFormSubmitting = false;
+            showError("Ошибка проверки дубликатов. Попробуйте еще раз.");
+        });
+        return false;
+    }
+
+    // Вспомогательная функция для отправки формы сохранения сингла
+    function proceedTrackSave(e, btn, originalText) {
+        const formData = new FormData(editForm);
+        fetch(editForm.action, { method: 'POST', body: formData })
+            .then(response => {
+                if (response.redirected) {
+                    sessionStorage.setItem('pendingToast', JSON.stringify({ message: 'Обновлено!', type: 'success' }));
+                    window.location.href = response.url;
+                }
+            }).catch(err => {
+                btn.innerText = originalText;
+                btn.disabled = false;
+                isFormSubmitting = false;
+                showError("Ошибка сохранения. Попробуйте еще раз.");
+            });
+    }
+
+    function showError(msg) {
+        document.getElementById('errorMessage').innerHTML = msg;
+        document.getElementById('errorModal').style.display = 'flex';
+    }
+
+    // Воспроизведение сингла прямо из карточки
+    function toggleTrackPlay(coverElement, src, title, artist, cover) {
+        const globalAudio = document.getElementById('globalAudio');
+        const playerTitle = document.getElementById('playerTitle');
+        const playerArtist = document.getElementById('playerArtist');
+        const playerCover = document.getElementById('playerCover');
+
+        let currentSrc = globalAudio.src.split('/').pop();
+        let newSrc = src.split('/').pop();
+
+        if (currentSrc === newSrc && globalAudio.src !== '') {
+            if (globalAudio.paused) {
+                globalAudio.play();
+            } else {
+                globalAudio.pause();
+            }
+        } else {
+            globalAudio.src = src;
+            globalAudio.play();
+            playerTitle.textContent = title;
+            playerArtist.textContent = artist;
+            playerCover.src = cover;
+        }
+    }
+
+    const globalAudioElement = document.getElementById('globalAudio');
+
+    // Обновление иконок Play/Pause на карточках синглов
+    function updatePlayButtons() {
+        document.querySelectorAll('[onclick^="toggleTrackPlay"]').forEach(function (card) {
+            const clickAttr = card.getAttribute('onclick');
+            const match = clickAttr.match(/'([^']+\.(?:mp3|wav)[^']*)'/i);
+            if (match) {
+                const trackSrc = match[1];
+                let currentSrc = globalAudioElement.src.split('/').pop();
+                let newSrc = trackSrc.split('/').pop();
+
+                const iconPlay = card.querySelector('.icon-play');
+                const iconPause = card.querySelector('.icon-pause');
+
+                if (currentSrc === newSrc && globalAudioElement.src !== '') {
+                    if (globalAudioElement.paused) {
+                        iconPlay.style.display = 'block';
+                        iconPause.style.display = 'none';
+                        card.classList.remove('playing');
+                    } else {
+                        iconPlay.style.display = 'none';
+                        iconPause.style.display = 'flex';
+                        card.classList.add('playing');
+                    }
+                } else {
+                    iconPlay.style.display = 'block';
+                    iconPause.style.display = 'none';
+                    card.classList.remove('playing');
+                }
+            }
+        });
+    }
+
+    globalAudioElement.addEventListener('play', updatePlayButtons);
+    globalAudioElement.addEventListener('pause', updatePlayButtons);
+    globalAudioElement.addEventListener('ended', updatePlayButtons);
+</script>
+{% endblock %}
